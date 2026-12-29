@@ -13,11 +13,11 @@ jobs:
       - uses: actions/checkout@v4
       - name: Unpack skeleton
         run: |
-          unzip -o diary_core_skeleton.zip
+          unzip -o *.zip
           shopt -s dotglob
           mv diary_core/* .
           rmdir diary_core
-          rm diary_core_skeleton.zip
+          rm *.zip
       - name: Commit unpacked files
         run: |
           git config user.name "github-actions[bot]"
