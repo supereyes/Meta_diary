@@ -1,2 +1,5 @@
 /target
 Cargo.lock
+android/app/build/
+android/.gradle/
+android/app/src/main/jniLibs/
