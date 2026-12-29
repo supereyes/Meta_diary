@@ -14,6 +14,7 @@ jobs:
       - name: Unpack skeleton
         run: |
           unzip -o *.zip
+          rm -rf diary_core/.github
           shopt -s dotglob
           cp -a diary_core/. .
           rm -rf diary_core
