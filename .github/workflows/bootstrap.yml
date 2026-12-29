@@ -15,8 +15,8 @@ jobs:
         run: |
           unzip -o *.zip
           shopt -s dotglob
-          mv diary_core/* .
-          rmdir diary_core
+          cp -a diary_core/. .
+          rm -rf diary_core
           rm *.zip
       - name: Commit unpacked files
         run: |
