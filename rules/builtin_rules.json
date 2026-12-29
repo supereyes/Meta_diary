@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "note": "Rule pack format draft. Engine currently mirrors these in code; JSON loading lands with serde in step 1.1.",
+  "domains": [
+    {"type": "glucose", "keywords": ["血糖"], "fields": ["value", "meal", "relation", "minutes_after_meal"]},
+    {"type": "blood_pressure", "keywords": ["血压"], "fields": ["systolic", "diastolic", "heart_rate", "period"]},
+    {"type": "watering", "keywords": ["浇水"], "fields": ["object"], "shields": ["没", "未", "还没", "明天"]},
+    {"type": "fuel", "keywords": ["加油"], "fields": ["amount", "liters", "grade"], "unit_inference": {"liters_range": [5, 80]}}
+  ],
+  "person_aliases": {"妈妈": ["妈", "老妈", "母亲"], "爸爸": ["爸", "老爸", "父亲"]}
+}
