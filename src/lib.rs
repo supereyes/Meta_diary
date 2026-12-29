@@ -4,6 +4,8 @@
 
 pub mod engine;
 pub mod model;
+pub mod rules;
 
-pub use engine::extract;
+pub use engine::{extract, extract_with_rules};
 pub use model::{Extraction, KnownMatter, ProposalKind};
+pub use rules::RulePack;

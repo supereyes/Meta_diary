@@ -20,6 +20,8 @@ pub struct Extraction {
     pub matter_type: String,
     pub person: Option<String>,
     pub value: Option<f64>,
+    /// Second number where the matter has one, e.g. diastolic blood pressure.
+    pub value2: Option<f64>,
     pub unit: Option<String>,
     pub context: Option<String>,
     pub object: Option<String>,

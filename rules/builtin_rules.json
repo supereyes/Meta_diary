@@ -1,11 +1,180 @@
 {
-  "version": 1,
-  "note": "Rule pack format draft. Engine currently mirrors these in code; JSON loading lands with serde in step 1.1.",
+  "version": 2,
+  "note": "Loaded by the engine via serde. Keywords, shields, aliases and meal contexts live here, not in code.",
   "domains": [
-    {"type": "glucose", "keywords": ["血糖"], "fields": ["value", "meal", "relation", "minutes_after_meal"]},
-    {"type": "blood_pressure", "keywords": ["血压"], "fields": ["systolic", "diastolic", "heart_rate", "period"]},
-    {"type": "watering", "keywords": ["浇水"], "fields": ["object"], "shields": ["没", "未", "还没", "明天"]},
-    {"type": "fuel", "keywords": ["加油"], "fields": ["amount", "liters", "grade"], "unit_inference": {"liters_range": [5, 80]}}
+    {
+      "type": "glucose",
+      "keywords": [
+        "血糖"
+      ],
+      "unit": "mmol/L",
+      "fields": [
+        "value",
+        "meal",
+        "relation",
+        "minutes_after_meal"
+      ]
+    },
+    {
+      "type": "blood_pressure",
+      "keywords": [
+        "血压"
+      ],
+      "unit": "mmHg",
+      "fields": [
+        "systolic",
+        "diastolic",
+        "heart_rate",
+        "period"
+      ]
+    },
+    {
+      "type": "weight",
+      "keywords": [
+        "体重"
+      ],
+      "unit": "kg",
+      "fields": [
+        "value",
+        "period"
+      ]
+    },
+    {
+      "type": "temperature",
+      "keywords": [
+        "体温"
+      ],
+      "unit": "℃",
+      "fields": [
+        "value"
+      ]
+    },
+    {
+      "type": "fuel",
+      "keywords": [
+        "加油"
+      ],
+      "fields": [
+        "amount",
+        "liters",
+        "grade"
+      ]
+    },
+    {
+      "type": "watering",
+      "keywords": [
+        "浇水"
+      ],
+      "fields": [
+        "object"
+      ],
+      "shields": [
+        "没浇水",
+        "未浇水",
+        "还没浇水",
+        "不用浇水",
+        "明天浇水",
+        "明早浇水",
+        "下周浇水"
+      ]
+    }
   ],
-  "person_aliases": {"妈妈": ["妈", "老妈", "母亲"], "爸爸": ["爸", "老爸", "父亲"]}
+  "person_aliases": {
+    "妈妈": [
+      "老妈",
+      "母亲",
+      "妈"
+    ],
+    "爸爸": [
+      "老爸",
+      "父亲",
+      "爸"
+    ],
+    "奶奶": [],
+    "爷爷": [],
+    "姥姥": [],
+    "姥爷": [],
+    "老婆": [],
+    "老公": [],
+    "儿子": [],
+    "女儿": []
+  },
+  "meal_contexts": [
+    [
+      "早饭后",
+      "早餐后"
+    ],
+    [
+      "早餐后",
+      "早餐后"
+    ],
+    [
+      "午饭后",
+      "午餐后"
+    ],
+    [
+      "午餐后",
+      "午餐后"
+    ],
+    [
+      "中饭后",
+      "午餐后"
+    ],
+    [
+      "晚饭后",
+      "晚餐后"
+    ],
+    [
+      "晚餐后",
+      "晚餐后"
+    ],
+    [
+      "早饭前",
+      "早餐前"
+    ],
+    [
+      "早餐前",
+      "早餐前"
+    ],
+    [
+      "午饭前",
+      "午餐前"
+    ],
+    [
+      "午餐前",
+      "午餐前"
+    ],
+    [
+      "晚饭前",
+      "晚餐前"
+    ],
+    [
+      "晚餐前",
+      "晚餐前"
+    ],
+    [
+      "空腹",
+      "空腹"
+    ],
+    [
+      "睡前",
+      "睡前"
+    ],
+    [
+      "饭后",
+      "餐后未注明"
+    ],
+    [
+      "餐后",
+      "餐后未注明"
+    ],
+    [
+      "饭前",
+      "餐前未注明"
+    ],
+    [
+      "餐前",
+      "餐前未注明"
+    ]
+  ]
 }

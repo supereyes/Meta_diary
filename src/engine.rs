@@ -1,15 +1,20 @@
 use crate::model::{Extraction, KnownMatter, ProposalKind};
+use crate::rules::RulePack;
 
-const MOM_ALIASES: [&str; 4] = ["妈妈", "老妈", "母亲", "妈"];
-const DAD_ALIASES: [&str; 4] = ["爸爸", "老爸", "父亲", "爸"];
-const SHIELDS: [&str; 6] = ["没浇水", "未浇水", "还没浇水", "明天浇水", "明早浇水", "下周浇水"];
-
-fn detect_person(text: &str) -> Option<String> {
-    if MOM_ALIASES.iter().any(|a| text.contains(a)) {
-        return Some("妈妈".to_string());
+fn detect_person(text: &str, pack: &RulePack) -> Option<String> {
+    // Longest alias first, so a specific name wins over a one-char alias.
+    let mut candidates: Vec<(&str, &str)> = Vec::new();
+    for (canonical, aliases) in &pack.person_aliases {
+        candidates.push((canonical.as_str(), canonical.as_str()));
+        for alias in aliases {
+            candidates.push((alias.as_str(), canonical.as_str()));
+        }
     }
-    if DAD_ALIASES.iter().any(|a| text.contains(a)) {
-        return Some("爸爸".to_string());
+    candidates.sort_by_key(|(alias, _)| std::cmp::Reverse(alias.chars().count()));
+    for (alias, canonical) in candidates {
+        if text.contains(alias) {
+            return Some(canonical.to_string());
+        }
     }
     if text.contains('我') {
         return Some("我".to_string());
@@ -17,20 +22,11 @@ fn detect_person(text: &str) -> Option<String> {
     None
 }
 
-fn detect_meal_context(text: &str) -> Option<String> {
-    let pairs = [
-        ("早饭后", "早餐后"), ("早餐后", "早餐后"),
-        ("午饭后", "午餐后"), ("午餐后", "午餐后"), ("中饭后", "午餐后"),
-        ("晚饭后", "晚餐后"), ("晚餐后", "晚餐后"),
-        ("早饭前", "早餐前"), ("早餐前", "早餐前"),
-        ("午饭前", "午餐前"), ("午餐前", "午餐前"),
-        ("晚饭前", "晚餐前"), ("晚餐前", "晚餐前"),
-        ("空腹", "空腹"), ("睡前", "睡前"),
-        ("饭后", "餐后未注明"), ("餐后", "餐后未注明"),
-        ("饭前", "餐前未注明"), ("餐前", "餐前未注明"),
-    ];
-    for (k, v) in pairs {
-        if text.contains(k) { return Some(v.to_string()); }
+fn detect_meal_context(text: &str, pack: &RulePack) -> Option<String> {
+    for (phrase, normalized) in &pack.meal_contexts {
+        if text.contains(phrase.as_str()) {
+            return Some(normalized.clone());
+        }
     }
     None
 }
@@ -50,6 +46,14 @@ fn numbers_in(text: &str) -> Vec<f64> {
         if let Ok(n) = cur.parse::<f64>() { out.push(n); }
     }
     out
+}
+
+/// Numbers after the keyword, so "餐后2小时血糖6.3" yields 6.3, not 2.
+fn numbers_after(text: &str, keyword: &str) -> Vec<f64> {
+    match text.find(keyword) {
+        Some(idx) => numbers_in(&text[idx + keyword.len()..]),
+        None => Vec::new(),
+    }
 }
 
 fn classify(matter_type: &str, person: &Option<String>, known: &[KnownMatter]) -> (ProposalKind, Option<String>) {
@@ -74,79 +78,103 @@ fn classify(matter_type: &str, person: &Option<String>, known: &[KnownMatter]) -
     }
 }
 
+fn base(matter_type: &str, kind: ProposalKind, person: Option<String>) -> Extraction {
+    Extraction {
+        matter_type: matter_type.to_string(),
+        person,
+        value: None,
+        value2: None,
+        unit: None,
+        context: None,
+        object: None,
+        kind,
+        confidence: 90,
+    }
+}
+
 pub fn extract(text: &str, known: &[KnownMatter]) -> Vec<Extraction> {
+    extract_with_rules(text, known, RulePack::builtin())
+}
+
+pub fn extract_with_rules(text: &str, known: &[KnownMatter], pack: &RulePack) -> Vec<Extraction> {
     let mut out = Vec::new();
-    let person = detect_person(text);
-    let nums = numbers_in(text);
+    let person = detect_person(text, pack);
+    let all_nums = numbers_in(text);
+    let me = Some("我".to_string());
 
-    if text.contains("血糖") {
-        let (kind, p) = classify("glucose", &person, known);
-        out.push(Extraction {
-            matter_type: "glucose".into(),
-            person: p,
-            value: nums.first().copied(),
-            unit: Some("mmol/L".into()),
-            context: detect_meal_context(text),
-            object: None,
-            kind,
-            confidence: 95,
-        });
-    }
+    for domain in &pack.domains {
+        if domain.shields.iter().any(|s| text.contains(s.as_str())) {
+            continue;
+        }
+        let keyword = match domain.keywords.iter().find(|k| text.contains(k.as_str())) {
+            Some(k) => k.as_str(),
+            None => continue,
+        };
+        let after = numbers_after(text, keyword);
+        let nums: &[f64] = if after.is_empty() { &all_nums } else { &after };
+        let matter_type = domain.matter_type.as_str();
 
-    if text.contains("血压") {
-        let (kind, p) = classify("blood_pressure", &person, known);
-        out.push(Extraction {
-            matter_type: "blood_pressure".into(),
-            person: p,
-            value: nums.first().copied(),
-            unit: Some("mmHg".into()),
-            context: None,
-            object: None,
-            kind,
-            confidence: 95,
-        });
-    }
-
-    if text.contains("加油") {
-        let value = nums.first().copied();
-        let unit = if text.contains('升') {
-            Some("升".to_string())
-        } else if text.contains('元') || text.contains('块') {
-            Some("元".to_string())
-        } else {
-            match value {
-                Some(v) if v > 80.0 => Some("元".to_string()),
-                _ => None,
+        let mut e = match matter_type {
+            "glucose" => {
+                let (kind, p) = classify(matter_type, &person, known);
+                let mut e = base(matter_type, kind, p);
+                e.value = nums.first().copied();
+                e.unit = domain.unit.clone();
+                e.context = detect_meal_context(text, pack);
+                e.confidence = 95;
+                e
+            }
+            "blood_pressure" => {
+                let (kind, p) = classify(matter_type, &person, known);
+                let mut e = base(matter_type, kind, p);
+                e.value = nums.first().copied();
+                e.value2 = nums.get(1).copied();
+                e.unit = domain.unit.clone();
+                e.confidence = 95;
+                e
+            }
+            "fuel" => {
+                let (kind, p) = classify(matter_type, &me, known);
+                let mut e = base(matter_type, kind, p);
+                e.value = nums.first().copied();
+                e.unit = if text.contains('升') {
+                    Some("升".to_string())
+                } else if text.contains('元') || text.contains('块') {
+                    Some("元".to_string())
+                } else {
+                    match e.value {
+                        Some(v) if v > 80.0 => Some("元".to_string()),
+                        _ => None,
+                    }
+                };
+                e
+            }
+            "watering" => {
+                let (kind, p) = classify(matter_type, &me, known);
+                let mut e = base(matter_type, kind, p);
+                let before = text.split(keyword).next().unwrap_or("");
+                let mut object = before.trim().trim_matches(|c| c == '，' || c == '。' || c == ',').to_string();
+                for prefix in ["今天", "今早", "今晚", "给", "把"] {
+                    object = object.trim_start_matches(prefix).trim().to_string();
+                }
+                e.object = if object.is_empty() { None } else { Some(object) };
+                e
+            }
+            // Generic numeric health matters: weight, temperature, future domains.
+            _ => {
+                let (kind, p) = classify(matter_type, &person, known);
+                let mut e = base(matter_type, kind, p);
+                e.value = nums.first().copied();
+                e.unit = if matter_type == "weight" && text.contains('斤') {
+                    Some("斤".to_string())
+                } else {
+                    domain.unit.clone()
+                };
+                e
             }
         };
-        out.push(Extraction {
-            matter_type: "fuel".into(),
-            person: Some("我".into()),
-            value,
-            unit,
-            context: None,
-            object: None,
-            kind: ProposalKind::SilentRecord,
-            confidence: 90,
-        });
-    }
-
-    if text.contains("浇水") && !SHIELDS.iter().any(|s| text.contains(s)) {
-        let object = text.split("浇水").next().unwrap_or("")
-            .trim()
-            .trim_start_matches("今天")
-            .trim_start_matches('给')
-            .to_string();
-        out.push(Extraction {
-            matter_type: "watering".into(),
-            person: Some("我".into()),
-            value: None,
-            unit: None,
-            context: None,
-            object: if object.is_empty() { None } else { Some(object) },
-            kind: ProposalKind::SilentRecord,
-            confidence: 90,
-        });
+        e.matter_type = matter_type.to_string();
+        out.push(e);
     }
 
     out
