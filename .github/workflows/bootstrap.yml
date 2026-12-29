@@ -1,0 +1,30 @@
+name: Bootstrap skeleton
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  bootstrap:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Unpack skeleton
+        run: |
+          unzip -o diary_core_skeleton.zip
+          shopt -s dotglob
+          mv diary_core/* .
+          rmdir diary_core
+          rm diary_core_skeleton.zip
+      - name: Commit unpacked files
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -m "Unpack Rust core skeleton" || echo "nothing to commit"
+          git push
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Run tests
+        run: cargo test
